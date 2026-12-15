@@ -4,10 +4,10 @@ ini_set('display_errors', 1);
 ini_set('display_startup_errors', 1);
 error_reporting(E_ALL);
 
-$host = "tokaido.proxy.rlwy.net";
-$port = "17175";
+$host = "switchback.proxy.rlwy.net";
+$port = "30509";
 $user = "root";
-$password = "aWwdYdaPTfxrUjPbsctCZbXnddskgoUH";
+$password = "IWdnnCgDcZKmpCSnxVeLJTaCsUatfmmE";
 $database = "railway";
 $conn = new mysqli($host, $user, $password, $database, $port);
 
