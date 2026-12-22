@@ -86,6 +86,13 @@ require_once "includes/auth_check.php";
             border: 1px solid red;
         }
     </style>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js"></script>
+    <style>
+        .crop-box { height: 320px; }
+        .crop-box img { display: block; max-width: 100%; }
+        .crop-box .cropper-view-box, .crop-box .cropper-face { border-radius: 50%; }
+    </style>
 </head>
 
 
@@ -281,6 +288,7 @@ require_once "includes/auth_check.php";
         $(document).ready(function () {
 
             let selectedPhoto = null;
+            let cropper = null;
             // Open file picker
             $("#btnChangePhoto").click(function () {
                 $("#profilePhoto").click();
@@ -311,12 +319,12 @@ require_once "includes/auth_check.php";
                     return;
                 }
 
-                if (file.size > 2 * 1024 * 1024) {
+                if (file.size > 10 * 1024 * 1024) {
 
                     Swal.fire({
                         icon: "error",
                         title: "File Too Large",
-                        text: "Maximum image size is 2 MB."
+                        text: "Maximum image size is 10 MB."
                     });
 
                     $(this).val("");
@@ -332,7 +340,7 @@ require_once "includes/auth_check.php";
 
                     $("#previewPhoto").attr("src", e.target.result);
 
-                    const modal = new bootstrap.Modal(
+                    const modal = bootstrap.Modal.getOrCreateInstance(
                         document.getElementById("photoPreviewModal")
                     );
 
@@ -343,7 +351,24 @@ require_once "includes/auth_check.php";
                 reader.readAsDataURL(file);
 
             });
+            // Start the cropper only after the modal is visible
+            $("#photoPreviewModal").on("shown.bs.modal", function () {
+
+                cropper = new Cropper(document.getElementById("previewPhoto"), {
+                    aspectRatio: 1,
+                    viewMode: 1,
+                    dragMode: "move",
+                    autoCropArea: 0.9
+                });
+
+            });
+
             $("#photoPreviewModal").on("hidden.bs.modal", function () {
+
+                if (cropper) {
+                    cropper.destroy();
+                    cropper = null;
+                }
 
                 selectedPhoto = null;
 
@@ -403,11 +428,32 @@ require_once "includes/auth_check.php";
 
             $("#saveProfilePhoto").click(function () {
 
-                if (!selectedPhoto) return;
+                if (!selectedPhoto || !cropper) return;
+
+                // Upload only the selected area, as a 400x400 JPG
+                cropper.getCroppedCanvas({
+                    width: 400,
+                    height: 400,
+                    fillColor: "#fff",
+                    imageSmoothingQuality: "high"
+                }).toBlob(function (blob) {
+
+                    if (!blob) {
+                        Swal.fire("Error", "Unable to crop this image.", "error");
+                        return;
+                    }
+
+                    uploadPhoto(blob);
+
+                }, "image/jpeg", 0.9);
+
+            });
+
+            function uploadPhoto(blob) {
 
                 let fd = new FormData();
                 fd.append("action", "upload_photo");
-                fd.append("photo", selectedPhoto);
+                fd.append("photo", blob, "profile.jpg");
 
                 $.ajax({
                     url: "php/edit_user_profile.php",   
@@ -444,7 +490,7 @@ require_once "includes/auth_check.php";
                     }
                 });
 
-            });
+            }
             //remove profile photo
             $("#btnRemovePhoto").click(function () {
 
@@ -621,7 +667,7 @@ require_once "includes/auth_check.php";
                 <div class="modal-header">
 
                     <h5 class="modal-title">
-                        Preview Profile Photo
+                        Crop Profile Photo
                     </h5>
 
                     <button type="button" class="btn-close" data-bs-dismiss="modal">
@@ -631,8 +677,10 @@ require_once "includes/auth_check.php";
 
                 <div class="modal-body text-center">
 
-                    <img id="previewPhoto" src="" class="img-fluid rounded-circle border shadow"
-                        style="width:220px;height:220px;object-fit:cover;">
+                    <div class="crop-box">
+                        <img id="previewPhoto" src="" alt="Selected photo">
+                    </div>
+                    <small class="text-muted d-block mt-2">Drag to move, scroll or pinch to zoom.</small>
 
                 </div>
 
