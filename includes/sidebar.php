@@ -112,3 +112,28 @@
 
   </nav>
 </aside>
+<script>
+  // Highlight the current page in the sidebar
+  (function () {
+    var page = window.location.pathname.split("/").pop() || "dashboard.php";
+
+    // Pages without their own menu item belong to a parent item
+    var parents = {
+      "edit_contact.php": "manage_contact.php",
+      "manage_archived_contacts.php": "manage_contact.php",
+      "profile.php": "manage_contact.php",
+      "edit_product.php": "manage_product.php",
+      "manage_archived_products.php": "manage_product.php",
+      "edit_invoice.php": "manage_invoice.php",
+      "manage_archived_invoices.php": "manage_invoice.php",
+      "user_update.php": "users.php"
+    };
+    var current = parents[page] || page;
+
+    document.querySelectorAll("#adminSidebar .sidebar-nav .nav-link").forEach(function (link) {
+      var active = link.getAttribute("href") === current;
+      link.classList.toggle("active", active);
+      if (active) link.setAttribute("aria-current", "page");
+    });
+  })();
+</script>
