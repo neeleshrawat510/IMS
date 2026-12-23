@@ -5,6 +5,7 @@ include("../config/connection.php");
 
 // Change this path according to your actual function file location
 require_once "../controller/send_email.php";
+require_once "../controller/invoice_pdf.php";
 
 
 header("Content-Type: application/json");
@@ -81,26 +82,16 @@ if (empty($invoice['email'])) {
 
 // Convert database path into server path
 
-$pdfPath = "../" . $invoice['pdf_path'];
+// Create the PDF again (saved files are lost when Railway redeploys)
+$pdfData = generateInvoicePDF($conn, $id);
 
-
-
-// Check PDF exists
-
-if (!file_exists($pdfPath)) {
-
+if (!$pdfData) {
     echo json_encode([
         "status" => false,
-        "message" => "Invoice PDF not found."
+        "message" => "Invoice PDF could not be generated."
     ]);
-
     exit;
-
 }
-
-
-
-// Send Email
 
 $emailSent = sendInvoiceEmail(
 
@@ -112,7 +103,7 @@ $emailSent = sendInvoiceEmail(
 
     $invoice['invoice_public_token'],
 
-    $pdfPath
+    $pdfData
 
 );
 

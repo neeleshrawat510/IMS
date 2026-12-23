@@ -4,6 +4,7 @@
 require_once 'vendor/autoload.php';
 include 'config/connection.php';
 require_once 'includes/HubSpotService.php';
+require_once 'includes/AttioService.php';
 require_once 'controller/send_receipt_email.php';
 require_once 'controller/payment_receipt.php';
 
@@ -98,13 +99,24 @@ if ($event->type === 'checkout.session.completed') {
     $invoiceId = $session->metadata->invoice_id;
     $checkoutSessionId = $session->id;
 
-    $paymentIntent = PaymentIntent::retrieve($session->payment_intent);
+    // Stripe can send the same event again, so skip an already paid session
+    $done = mysqli_query($conn, "SELECT id FROM payments WHERE checkout_session_id = '$checkoutSessionId' AND status = 'paid'");
+    if (mysqli_num_rows($done) > 0) {
+        http_response_code(200);
+        exit("Already processed");
+    }
+
+    $paymentIntent = PaymentIntent::retrieve([
+        'id' => $session->payment_intent,
+        'expand' => ['latest_charge']
+    ]);
 
     $paymentIntentId = $paymentIntent->id;
 
-    $transactionId = $paymentIntent->latest_charge ?? null;
+    $transactionId = $paymentIntent->latest_charge->id ?? null;
 
-    $paymentMethod = $paymentIntent->payment_method_types[0] ?? 'card';
+    // Method actually used (card / upi)
+    $paymentMethod = $paymentIntent->latest_charge->payment_method_details->type ?? 'card';
 
     // Store  Stripe response
     $gatewayResponse = mysqli_real_escape_string(
@@ -189,6 +201,8 @@ $zapierData = [
 ];
 
 sendPaymentToZapier($zapierData);
+
+(new AttioService())->syncInvoice($conn, $invoiceId, 'Paid');
 
     // Get HubSpot Deal ID
     $dealQuery = mysqli_query($conn, "
@@ -315,7 +329,7 @@ if ($event->type == 'payment_intent.payment_failed') {
 
     $transactionId = $paymentIntent->latest_charge ?? null;
 
-    $paymentMethod = $paymentIntent->payment_method_types[0] ?? 'card';
+    $paymentMethod = $paymentIntent->last_payment_error->payment_method->type ?? 'card';
 
     $failureReason = '';
 
@@ -386,25 +400,41 @@ LIMIT 1
         }
     }
 
-    // Update HubSpot Deal payment attempt status
-    $attemptResponse = $hubspot->updateDealPaymentAttemptStatus(
-        $hubspotDealId,
-        'Failed'
-    );
+    if (!empty($hubspotDealId)) {
 
-    if (
-        $attemptResponse['status'] >= 200 &&
-        $attemptResponse['status'] < 300
-    ) {
-        error_log(
-            "HubSpot payment_attempt_status updated to Failed: $hubspotDealId"
+        // Update HubSpot Deal payment attempt status
+        $hubspot = $hubspot ?? new HubSpotService();
+
+        $attemptResponse = $hubspot->updateDealPaymentAttemptStatus(
+            $hubspotDealId,
+            'Failed'
         );
-    } else {
-        error_log(
-            "HubSpot payment_attempt_status update failed: " .
-            json_encode($attemptResponse)
-        );
+
+        if (
+            $attemptResponse['status'] >= 200 &&
+            $attemptResponse['status'] < 300
+        ) {
+            error_log(
+                "HubSpot payment_attempt_status updated to Failed: $hubspotDealId"
+            );
+        } else {
+            error_log(
+                "HubSpot payment_attempt_status update failed: " .
+                json_encode($attemptResponse)
+            );
+        }
     }
+
+    (new AttioService())->syncInvoice($conn, $invoiceId, 'Failed');
+
+    // Send failed payment to Zapier
+    sendPaymentToZapier([
+        'event' => 'payment.failed',
+        'invoice_id' => $invoiceId,
+        'hubspot_deal_id' => $hubspotDealId,
+        'payment_status' => 'Failed',
+        'payment_intent_id' => $paymentIntentId
+    ]);
 
     $sql = "
 SELECT
@@ -471,6 +501,18 @@ if ($event->type === 'checkout.session.expired') {
             updated_at=NOW()
         WHERE checkout_session_id='$checkoutSessionId' AND status='pending'
     ");
+
+    if ($invoiceId) {
+        (new AttioService())->syncInvoice($conn, $invoiceId);
+
+        // Send expired session to Zapier
+        sendPaymentToZapier([
+            'event' => 'payment.expired',
+            'invoice_id' => $invoiceId,
+            'hubspot_deal_id' => $hubspotDealId,
+            'payment_attempt_status' => 'Expired'
+        ]);
+    }
 
     if (!empty($hubspotDealId)) {
 

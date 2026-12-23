@@ -3,7 +3,7 @@
 require_once "../includes/api_auth.php";
 include("../config/connection.php");
 require_once "../includes/HubSpotService.php";
-require_once "../includes/attio_sync.php";
+require_once "../includes/AttioService.php";
 
 $name = trim(mysqli_real_escape_string($conn, $_POST['name'] ?? ''));
 $number = trim(mysqli_real_escape_string($conn, $_POST['number'] ?? ''));
@@ -129,7 +129,8 @@ if ($insert) {
 
     }
 
-    attioSyncContactById($conn, (int)$contactId);
+    // Sync contact to Attio (raw values, not the SQL-escaped ones)
+    (new AttioService())->syncContact(trim($_POST['name'] ?? ''), trim($_POST['email'] ?? ''));
 
     echo "success";
 

@@ -4,6 +4,7 @@ require_once "../includes/api_auth.php";
 include("../config/connection.php");
 require_once("../vendor/autoload.php");
 require_once "../includes/HubSpotService.php";
+require_once "../includes/AttioService.php";
 require_once "../controller/invoice_pdf.php";
 require_once "../controller/send_email.php";
 
@@ -121,7 +122,7 @@ if (!empty($hubspotContactId)) {
             $grand_total,
             $due_date,
             $invoice_id,
-            $issue_date,
+            date('Y-m-d'),
             $subtotal,
             $tax_total,
             "Unpaid",
@@ -194,39 +195,6 @@ for ($i = 0; $i < $count; $i++) {
     ");
 
     $itemInsertId = mysqli_insert_id($conn);
-
-    // Send invoice data to Zapier
-$zapierData = [
-    "event" => "invoice.created",
-
-    "invoice_id" => $invoice_id,
-    "invoice_no" => $invoice_no,
-
-    "contact_id" => $contact_id,
-    "hubspot_contact_id" => $hubspotContactId,
-    "hubspot_deal_id" => $hubspotDealId,
-
-    "invoice_date" => $invoice_date,
-    "due_date" => $due_date,
-
-    "subtotal" => $subtotal,
-    "tax_total" => $tax_total,
-    "grand_total" => $grand_total,
-
-    "status" => $status,
-    "payment_status" => "Unpaid",
-
-    "created_at" => $dateToday,
-    "created_by" => $created_by
-];
-
-error_log(
-    "INVOICE ZAPIER DATA: " .
-    json_encode($zapierData)
-);
-
-sendInvoiceToZapier($zapierData);
-sendInvoiceToZapier($zapierData);
 
     // Create HubSpot Line Item
     if ($itemInsert && !empty($hubspotDealId)) {
@@ -329,6 +297,39 @@ sendInvoiceToZapier($zapierData);
 }
 
 
+// Send the invoice to Zapier once, after all items are saved
+// Send invoice data to Zapier
+$zapierData = [
+    "event" => "invoice.created",
+
+    "invoice_id" => $invoice_id,
+    "invoice_no" => $invoice_no,
+
+    "contact_id" => $contact_id,
+    "hubspot_contact_id" => $hubspotContactId,
+    "hubspot_deal_id" => $hubspotDealId,
+
+    "invoice_date" => $invoice_date,
+    "due_date" => $due_date,
+
+    "subtotal" => $subtotal,
+    "tax_total" => $tax_total,
+    "grand_total" => $grand_total,
+
+    "status" => $status,
+    "payment_status" => "Unpaid",
+
+    "created_at" => $dateToday,
+    "created_by" => $created_by
+];
+
+error_log(
+    "INVOICE ZAPIER DATA: " .
+    json_encode($zapierData)
+);
+
+sendInvoiceToZapier($zapierData);
+
 //GET Client's Info
 
 $contactQuery = mysqli_query($conn, "
@@ -345,6 +346,9 @@ $contact_gst = $contact['gst'];
 $contact_number = $contact['number'];
 $contact_email = $contact['email'];
 
+
+// Sync invoice to Attio
+(new AttioService())->syncInvoice($conn, $invoice_id);
 
 //skip pdf if status = draft
 if ($isDraft) {

@@ -9,6 +9,7 @@ include("../config/connection.php");
 
 require_once("../vendor/autoload.php");
 require_once "../includes/HubSpotService.php";
+require_once "../includes/AttioService.php";
 require_once "../controller/invoice_pdf.php";
 require_once "../controller/send_email.php";
 
@@ -343,6 +344,9 @@ if ($sendEmail == 1) {
         ");
     }
 }
+
+// Sync invoice to Attio
+(new AttioService())->syncInvoice($conn, $invoice_id);
 
 echo json_encode([
     "status" => "success",
