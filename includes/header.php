@@ -143,6 +143,14 @@
         });
     }
     $(function () {
+        // If the photo file is missing, show the first letter of the name instead
+        $("#userImage").on("error", function () {
+            $(this).addClass("d-none");
+            $("#userAvatar")
+                .text($("#userName").text().trim().charAt(0).toUpperCase())
+                .removeClass("d-none");
+        });
+
         loadHeaderUser();
     });
 </script>
