@@ -129,6 +129,8 @@ if (!empty($hubspotContactId)) {
             $status
         );
 
+        error_log("HubSpot Deal: " . json_encode($deal));
+
         if (
             $deal['status'] == 201 &&
             !empty($deal['response']['id'])
