@@ -12,6 +12,10 @@ $email = trim($_POST['email']);
 
 $checkMail = mysqli_query($conn, "SELECT * FROM `users` WHERE `email` = '$email'");
 
+$db = mysqli_fetch_row(mysqli_query($conn, "SELECT DATABASE()"))[0];
+$total = mysqli_fetch_row(mysqli_query($conn, "SELECT COUNT(*) FROM users"))[0];
+error_log("Forgot: [" . $email . "] found=" . mysqli_num_rows($checkMail) . " db=" . $db . " host=" . getenv('DB_HOST') . " users=" . $total);
+
 if (mysqli_num_rows($checkMail) == '0') {
     echo "failed";
     exit;
