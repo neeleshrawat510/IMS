@@ -134,8 +134,8 @@ require_once "includes/auth_check.php";
                                     <!-- Submit Button -->
                                     <div class="col-12 mt-3">
                                         <button class="btn btn-primary rounded-3" type="submit">
-                                            <i class="bi bi-person-plus-fill me-1"></i>
-                                            Add User
+                
+                                            Submit
                                         </button>
                                     </div>
 
