@@ -265,10 +265,10 @@ class HubSpotService
     {
         $stageMap = [
             "Draft" => "appointmentscheduled",
-            "Sent" => "4122041058",
-            "Overdue" => "4122041059",
-            "Paid" => "4131113684",
-            "Cancelled" => "4122041060"
+            "Sent" => "qualifiedtobuy",
+            "Overdue" => "presentationscheduled",
+            "Paid" => "decisionmakerboughtin",
+            "Cancelled" => "closedlost"
 
         ];
 
